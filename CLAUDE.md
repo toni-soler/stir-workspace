@@ -158,11 +158,18 @@ time) and be removed 5-of-7 without its own signature. The Guardian governs
 nothing. Domain-separated Ed25519 signing bytes prevent replay across
 action/proposal/community/tenant.
 
-**`REPLACE_CONTROLLER` is deliberately fail-closed** —
-`FINAL_RESOLUTION_VERIFICATION_UNAVAILABLE` regardless of signatures, because
-osTRIS has no generic, tenant-scoped, verifiable finality contract. Do not
-implement a client-supplied `finalResolutionId` shortcut; that would make
-recovery a superkey. This is a standing SPEC GAP (see below), not a bug.
+**`REPLACE_CONTROLLER` follows a community rule** (`CREDENTIAL_RECOVERY.md`,
+since 2026-12-07; it used to fail closed with
+`FINAL_RESOLUTION_VERIFICATION_UNAVAILABLE`): Guardian suspension first; six
+other seats sign the exact proposal; Guardian execution + new-key possession
+only *start* a public 7-day notice (`CONTROLLER_REPLACEMENT_NOTICE_DAYS`, code
+constant, signed as `noticePeriodDays`); during it the old suspended credential
+may sign one thing, an objection in `STIR:MARKET:OBJECTION:V1`, cancelling it
+for good; after it, `/activate` (no new signature) re-checks everything. One
+replacement in notice at a time (V29 tables, verifier-only). Still never
+accept a client-supplied `finalResolutionId`, never a 6-of-7 amendment, never
+a Guardian-chosen seat holder. STIR does not verify real-world identity; the
+six signatures attest it.
 
 Never introduce `superAdmin`/`masterKey`/`rootOverride`/`forceReference`/
 `forcePrice`/`forceTransaction`/`ignoreConstitution`/
@@ -314,11 +321,10 @@ STIR's own `purpose=EXCHANGE`; do not invent or ship code that sends it.
 
 ## Standing SPEC GAPs (do not improvise past these)
 
-1. **Final-resolution verification contract** — a generic, privacy-preserving
-   osTRIS contract proving community/subject/scope/authority/finality/appeal
-   state/digest, usable by `REPLACE_CONTROLLER` without STIR-specific
-   semantics leaking into osTRIS. Until it exists, controller replacement
-   stays blocked.
+1. **Final-resolution verification contract — no longer needed for controller
+   replacement.** The product owner closed that path with the community rule
+   above (notice + objection), not with an osTRIS contract. A generic osTRIS
+   finality contract remains open for anything else that would need one.
 2. **Identity continuity / related-account clustering — partially closed.**
    `PARTICIPANT_INDEPENDENCE.md`: STIR now consumes osTRIS's own real,
    already-shipped private continuity decisions (`ostris.risk_subject`/
@@ -376,7 +382,9 @@ verifies ES256/RS256/EdDSA assertions, attestation format `"none"` only (no
 trust chain, no metadata service), with the WebAuthn challenge bound to
 `base64url(SHA-256(domain-separated JCS payload))` so a captured assertion
 can't be replayed for a different proposal/community/tenant/seat, plus the
-authenticator's own `sign_count` for native clone/replay detection —
+authenticator's own `sign_count` for native clone/replay detection, and a
+custody policy on every registration/assertion: UP+UV required, BE/BS (synced
+passkey) refused (`USER_VERIFICATION_REQUIRED`, `SYNCED_CREDENTIAL_NOT_ALLOWED`) —
 stronger than governance-signer.js's non-extractable WebCrypto (the key
 material never touches this origin's JavaScript at all), still not an
 absolute guarantee for the same reason above. `CredentialEnvelope`
